@@ -13,12 +13,11 @@
   # The same jailoc release pkgs/jailoc/package.nix fetches, used only to read its
   # libkrun patches directly - Nix reuses the identical store path, no extra fetch.
   # Keep this version/hash in sync with pkgs/jailoc/package.nix when bumping jailoc.
-  jailocVersion = "2.7.2";
   jailocSrc = fetchFromGitHub {
     owner = "seznam";
     repo = "jailoc";
-    tag = "v${jailocVersion}";
-    hash = "sha256-Zb3cLEyAbu0YGBEgQ3f28KMuDFtNbNy6Mi83+pxztp8=";
+    tag = "2.10.1";
+    hash = "sha256-kEQXoVVBwB1KMFHabt3DMizozZ+WQ1LOmN/U7Y/kZPM=";
   };
 in
   stdenv.mkDerivation (finalAttrs: {

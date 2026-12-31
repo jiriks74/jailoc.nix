@@ -6,8 +6,11 @@
   installShellFiles,
   git,
   cacert,
+  bash,
   coreutils,
+  gnugrep,
   gnused,
+  util-linux,
   versionCheckHook,
   go-microvm-runner,
   libkrun,
@@ -16,16 +19,16 @@
 assert lib.assertMsg (libkrun ? init) "jailoc needs jailoc's libkrun from pkgs/libkrun, not nixpkgs' libkrun";
   buildGoModule (finalAttrs: {
     pname = "jailoc";
-    version = "2.8.0";
+    version = "2.14.0";
 
     src = fetchFromGitHub {
       owner = "seznam";
       repo = "jailoc";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-Sl4/lz2wFwD2BII38iN8xRHYWB355IFSFYzav2kcHj8=";
+      hash = "sha256-WEgQzvEqMrHOvXKRW64U27G4t6eMhhZbbHHJStG+q5o=";
     };
 
-    vendorHash = "sha256-qqYH+h1S0nZHGqM1kdk0KI3GPSUnQhdEVK52oO7WWd8=";
+    vendorHash = "sha256-GWc4i6/Oh413q2rfdBNE7TNu34k0vUU8/b9kx801/6w=";
 
     subPackages = ["cmd/jailoc"];
 
@@ -35,6 +38,12 @@ assert lib.assertMsg (libkrun ? init) "jailoc needs jailoc's libkrun from pkgs/l
       # The VM test harness resets PATH; keep its stubs before the Nix tools.
       substituteInPlace internal/vm/init_test.go \
         --replace-fail 'h.bin + ":/usr/bin:/bin"' 'h.bin + ":${lib.makeBinPath [coreutils gnused]}"'
+      substituteInPlace internal/guest/services_linux_test.go \
+        --replace-fail '"PATH=/usr/bin:/bin"' '"PATH=${lib.makeBinPath [bash coreutils util-linux]}"'
+      substituteInPlace internal/guest/session/holder_test.go \
+        --replace-fail '"/bin/sleep"' '"${lib.getExe' coreutils "sleep"}"'
+      substituteInPlace internal/cmd/proxyresolve_unix_test.go \
+        --replace-fail 'string(os.PathListSeparator) + "/usr/bin:/bin"' 'string(os.PathListSeparator) + "${lib.makeBinPath [coreutils gnugrep]}"'
     '';
 
     ldflags = [
@@ -68,18 +77,17 @@ assert lib.assertMsg (libkrun ? init) "jailoc needs jailoc's libkrun from pkgs/l
     '';
     preCheck = ''
       export HOME=$(mktemp -d)
+      # The guest accepts plain PEM bundles, without NSS certificate labels.
+      awk '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/' \
+        ${cacert}/etc/ssl/certs/ca-bundle.crt > "$TMPDIR/jailoc-ca-bundle.crt"
+      export SSL_CERT_FILE="$TMPDIR/jailoc-ca-bundle.crt"
     '';
     # Sandbox-only failures, not jailoc bugs:
-    # - TestStopSession, TestOpenSharesOneSession: spawn a subprocess with Dir: "/", which
-    #   the read-only Nix build sandbox rejects; the passing lifecycle test uses t.TempDir().
     # - TestConfinedRunnerAccess/read_dynamic_loader_cache: /etc/ld.so.cache does not exist
     #   in the Nix sandbox, where binaries resolve libraries via RPATH/RUNPATH.
-    # - TestReloadSpecRunningSharesExcludeSnapshots: nixpkgs' cacert ships a Mozilla/NSS-style
-    #   bundle with a label line (e.g. "ACCVRAIZ1") before each "-----BEGIN CERTIFICATE-----"
-    #   block; jailoc's CA-bundle validator requires each block to start with the PEM header
-    #   and rejects the label. A normal host's system bundle (e.g. Debian's
-    #   ca-certificates.crt) is a plain concatenation and does not hit this.
-    checkFlags = ["-skip=^TestStopSession$|^TestOpenSharesOneSession$|^TestReloadSpecRunningSharesExcludeSnapshots$|^TestConfinedRunnerAccess$/^read_dynamic_loader_cache$"];
+    # - TestReplaceExecutable/strips_setuid_bits: Nix's syscall filter rejects the
+    #   fixture's setuid/setgid chmod before the replacement code runs.
+    checkFlags = ["-skip=^(TestConfinedRunnerAccess|TestReplaceExecutable)$/^(read_dynamic_loader_cache|strips_setuid_bits)$"];
 
     doInstallCheck = true;
     nativeInstallCheckInputs = [versionCheckHook];

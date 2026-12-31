@@ -33,7 +33,6 @@
     in {
       default = pkgs.mkShellNoCC {
         packages = with pkgs; [
-          nix-update
           alejandra
           git
         ];

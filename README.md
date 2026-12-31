@@ -98,11 +98,16 @@ set itself changed upstream.
 
 The jailoc build runs:
 
-- jailoc's Go unit tests, the same way upstream CI does;
+- jailoc's Go unit tests, with Nix tool paths in the subprocess fixtures;
 - a version check of `jailoc --version`;
 - a check that the binary embeds the runner path;
 - a guard that fails when jailoc's `go.mod` pins a different go-microvm
   revision.
+
+The tests run in the build sandbox. Two subtests are excluded:
+`TestReplaceExecutable/strips_setuid_bits`, whose fixture needs a setuid/setgid
+`chmod` that Nix rejects, and `TestConfinedRunnerAccess/read_dynamic_loader_cache`,
+which needs `/etc/ld.so.cache`. The other update tests run normally.
 
 The runner checks go-microvm's `versions.env` against the libkrun and libkrunfw
 versions. libkrunfw checks that the built library contains the expected kernel,
