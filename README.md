@@ -71,9 +71,11 @@ the `init` passthru.
 
 ## Updating
 
-**jailoc.** Run `nix run nixpkgs#nix-update -- --flake jailoc`, then build. If
-the new release moved its runtime pins, the guards fail and name the file to
-fix.
+**jailoc.** Run `./update.sh` from the checkout, then build. The script uses
+`nix-update` from the `nixpkgs` registry and clears `PYTHONPATH` so an older
+dev shell cannot load stale updater modules. Use `./update.sh --version 2.10.1`
+to select a specific release. If the new release moved its runtime pins, the
+guards fail and name the file to fix.
 
 **go-microvm.** Take the revision from the `replace` line in jailoc's `go.mod`,
 then update `rev`, `hash` and `vendorHash` in
